@@ -19,13 +19,13 @@ A stylish, locally-deployed todo list application with BYD branding.
 
 ## How to Use
 
-1. Simply open `index.html` in any modern web browser.
+1. Simply open `byd-todolist.html` in any modern web browser.
 2. No installation or server required - it's a static HTML/CSS/JS application.
 3. Tasks are automatically saved in your browser's local storage.
 
 ## Files
 
-- `index.html` - Main HTML file
+- `byd-todolist.html` - Main HTML file
 - `style.css` - Styling
 - `script.js` - Application logic
 - `byd-logo.svg` - BYD logo (local)
