@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // We'll call it after initialization
     }
 
-    let currentFilter = 'all';
+    let currentFilter = 'pending';
     let currentSearch = '';
     let editingTaskId = null;
     let isDarkMode = localStorage.getItem('byd-todo-darkmode') === 'true';
@@ -120,6 +120,13 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         saveTaskBtn.addEventListener('click', saveTaskChanges);
+
+        // Initialize filter button active state
+        filterBtns.forEach(btn => btn.classList.remove('active'));
+        const pendingBtn = document.querySelector('.filter-btn[data-filter="pending"]');
+        if (pendingBtn) {
+            pendingBtn.classList.add('active');
+        }
     }
 
     function addTask() {
@@ -243,9 +250,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             <div class="subtask-content">
                                 <input type="checkbox" class="subtask-checkbox" ${subtask.completed ? 'checked' : ''}>
                                 <span class="subtask-text">${escapeHtml(subtask.text)}</span>
-                                <button class="subtask-delete-btn" title="Delete subtask">
-                                    <i class="fas fa-times"></i>
-                                </button>
+                                <div class="subtask-actions">
+                                    <button class="subtask-edit-btn" title="Edit subtask">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="subtask-delete-btn" title="Delete subtask">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
                             </div>
                         </li>
                     `).join('')}
@@ -279,6 +291,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="task-date">
                         <i class="fas fa-calendar"></i>
                         <input type="date" class="due-date-input" data-task-id="${task.id}" value="${task.dueDate || ''}" placeholder="Set due date">
+                    </div>
+                    <div class="task-status">
+                        ${formatDueDateStatus(task.dueDate)}
                     </div>
                 </div>
                 <div class="subtask-input">
@@ -319,6 +334,42 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
+        li.querySelectorAll('.subtask-edit-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const subtaskId = parseInt(this.closest('.subtask-item').dataset.subtaskId);
+                const subtaskItem = this.closest('.subtask-item');
+                const subtaskTextSpan = subtaskItem.querySelector('.subtask-text');
+                const currentText = subtaskTextSpan.textContent;
+
+                // Replace span with input for editing
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'subtask-edit-input';
+                input.value = currentText;
+
+                subtaskTextSpan.replaceWith(input);
+                input.focus();
+
+                // Save on blur or Enter
+                const saveEdit = () => {
+                    const newText = input.value.trim();
+                    if (newText && newText !== currentText) {
+                        editSubtask(task.id, subtaskId, newText);
+                    } else {
+                        // Restore original text
+                        input.replaceWith(subtaskTextSpan);
+                    }
+                };
+
+                input.addEventListener('blur', saveEdit);
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        saveEdit();
+                    }
+                });
+            });
+        });
+
         // Add subtask button
         const addSubtaskBtn = li.querySelector('.add-subtask-btn');
         const subtaskInput = li.querySelector('.subtask-text-input');
@@ -353,6 +404,8 @@ document.addEventListener('DOMContentLoaded', function() {
     function openEditModal(task) {
         editingTaskId = task.id;
         editTaskText.value = task.text;
+        editPriority.value = task.priority;
+        editDueDate.value = task.dueDate || '';
         editCompleted.checked = task.completed;
         taskModal.style.display = 'flex';
     }
@@ -480,6 +533,20 @@ document.addEventListener('DOMContentLoaded', function() {
         saveTasks();
         renderTasks();
         showNotification('Subtask deleted', 'info');
+    }
+
+    function editSubtask(taskId, subtaskId, newText) {
+        const taskIndex = tasks.findIndex(t => t.id === taskId);
+        if (taskIndex === -1) return;
+
+        const subtaskIndex = tasks[taskIndex].subtasks.findIndex(st => st.id === subtaskId);
+        if (subtaskIndex === -1) return;
+
+        tasks[taskIndex].subtasks[subtaskIndex].text = newText;
+        tasks[taskIndex].updatedAt = new Date().toISOString();
+        saveTasks();
+        renderTasks();
+        showNotification('Subtask updated', 'success');
     }
 
     function clearCompleted() {
@@ -655,6 +722,32 @@ document.addEventListener('DOMContentLoaded', function() {
         const div = document.createElement('div');
         div.textContent = text;
         return div.innerHTML;
+    }
+
+    function formatDueDateStatus(dueDate) {
+        if (!dueDate) return '';
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const due = new Date(dueDate);
+        due.setHours(0, 0, 0, 0);
+
+        const diffTime = due - today;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        if (diffDays === 0) {
+            return '<span class="due-status today">Due today</span>';
+        } else if (diffDays === 1) {
+            return '<span class="due-status tomorrow">Due tomorrow</span>';
+        } else if (diffDays > 1 && diffDays <= 7) {
+            return `<span class="due-status upcoming">Due in ${diffDays} days</span>`;
+        } else if (diffDays > 7) {
+            return `<span class="due-status future">Due in ${diffDays} days</span>`;
+        } else if (diffDays === -1) {
+            return '<span class="due-status overdue">1 day overdue</span>';
+        } else if (diffDays < 0) {
+            return `<span class="due-status overdue">${Math.abs(diffDays)} days overdue</span>`;
+        }
     }
 
     // Initial notification

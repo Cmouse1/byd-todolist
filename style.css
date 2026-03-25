@@ -392,6 +392,8 @@ select:focus {
     flex: 1;
     margin-right: 15px;
     word-break: break-word;
+    overflow-wrap: break-word;
+    min-width: 0;
 }
 
 .task-actions {
@@ -429,17 +431,18 @@ select:focus {
 
 .task-details {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 15px;
     font-size: 0.9rem;
     color: #666;
+    align-items: center;
 }
 
 .dark-mode .task-details {
     color: #aaa;
 }
 
-.task-priority, .task-date {
+.task-priority, .task-date, .task-status {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -447,9 +450,11 @@ select:focus {
     padding: 8px 12px;
     border-radius: 10px;
     border: 1px solid rgba(0, 86, 166, 0.15);
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
-.dark-mode .task-priority, .dark-mode .task-date {
+.dark-mode .task-priority, .dark-mode .task-date, .dark-mode .task-status {
     background: rgba(0, 86, 166, 0.15);
     border-color: rgba(255, 255, 255, 0.1);
 }
@@ -476,8 +481,9 @@ select:focus {
     padding: 4px 8px;
     border-radius: 6px;
     cursor: pointer;
-    min-width: 100px;
+    min-width: 90px;
     font-family: 'Roboto', sans-serif;
+    flex-shrink: 0;
 }
 
 .dark-mode .task-priority select, .dark-mode .task-date input[type="date"] {
@@ -775,6 +781,8 @@ footer {
     border-radius: 8px;
     border: 1px solid #e0e0e0;
     transition: var(--transition);
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .dark-mode .subtask-item {
@@ -810,7 +818,7 @@ footer {
 
 .subtask-text {
     flex: 1;
-    font-size: 1.05rem;
+    font-size: 1.15rem;
     word-break: break-word;
 }
 
@@ -841,10 +849,10 @@ footer {
 
 .subtask-text-input {
     flex: 1;
-    padding: 12px 15px;
+    padding: 14px 18px;
     border: 2px solid #e0e0e0;
-    border-radius: 8px;
-    font-size: 0.95rem;
+    border-radius: 10px;
+    font-size: 1.05rem;
     transition: var(--transition);
     background: var(--light-card);
     color: var(--light-text);
@@ -886,34 +894,36 @@ footer {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: stretch;
-    gap: 35px;
-    padding: 30px;
+    gap: 40px;
+    padding: 35px;
 }
 
 .task-main-content {
     flex: 1;
-    min-width: 300px;
+    min-width: 200px;
+    max-width: 45%;
     display: flex;
     flex-direction: column;
     gap: 20px;
 }
 
 .task-sidebar {
-    flex: 0 0 450px;
-    max-width: 100%;
+    flex: 2;
+    min-width: 300px;
+    max-width: 50%;
     display: flex;
     flex-direction: column;
 }
 
 .subtasks-section {
     flex: 1;
-    max-height: 450px;
+    max-height: 550px;
     overflow-y: auto;
     margin: 0;
-    padding: 25px;
+    padding: 30px;
     background: rgba(0, 86, 166, 0.05);
-    border-radius: 15px;
-    border-left: 5px solid var(--primary-color);
+    border-radius: 18px;
+    border-left: 6px solid var(--primary-color);
 }
 
 .dark-mode .subtasks-section {
@@ -921,14 +931,14 @@ footer {
 }
 
 .subtasks-section h4 {
-    margin-bottom: 20px;
-    font-size: 1.4rem;
+    margin-bottom: 25px;
+    font-size: 1.6rem;
 }
 
 .subtasks-list {
-    max-height: 350px;
+    max-height: 450px;
     overflow-y: auto;
-    padding-right: 8px;
+    padding-right: 10px;
 }
 
 .no-subtasks {
@@ -950,7 +960,7 @@ footer {
     }
 
     .subtasks-section {
-        max-height: 350px;
+        max-height: 450px;
     }
 }
 
@@ -975,4 +985,114 @@ footer {
     .task-main-content {
         min-width: 100%;
     }
+}
+
+/* Due date status styles */
+.due-status {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
+    box-sizing: border-box;
+}
+
+.due-status.today {
+    background: rgba(255, 193, 7, 0.2);
+    color: #ffc107;
+    border: 1px solid rgba(255, 193, 7, 0.3);
+}
+
+.due-status.tomorrow {
+    background: rgba(23, 162, 184, 0.2);
+    color: #17a2b8;
+    border: 1px solid rgba(23, 162, 184, 0.3);
+}
+
+.due-status.upcoming {
+    background: rgba(0, 86, 166, 0.2);
+    color: #0056a6;
+    border: 1px solid rgba(0, 86, 166, 0.3);
+}
+
+.due-status.future {
+    background: rgba(108, 117, 125, 0.2);
+    color: #6c757d;
+    border: 1px solid rgba(108, 117, 125, 0.3);
+}
+
+.due-status.overdue {
+    background: rgba(220, 53, 69, 0.2);
+    color: #dc3545;
+    border: 1px solid rgba(220, 53, 69, 0.3);
+}
+
+/* Task status container */
+.task-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 86, 166, 0.08);
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 86, 166, 0.15);
+}
+
+.dark-mode .task-status {
+    background: rgba(0, 86, 166, 0.15);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Subtask actions */
+.subtask-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.subtask-edit-btn {
+    background: transparent;
+    border: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #999;
+    transition: var(--transition);
+}
+
+.subtask-edit-btn:hover {
+    background: rgba(0, 86, 166, 0.1);
+    color: var(--primary-color);
+}
+
+/* Subtask edit input */
+.subtask-edit-input {
+    flex: 1;
+    font-size: 1.15rem;
+    font-family: 'Roboto', sans-serif;
+    padding: 4px 8px;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    background: var(--light-card);
+    color: var(--light-text);
+    min-width: 0; /* Allow shrinking */
+}
+
+.dark-mode .subtask-edit-input {
+    background: var(--dark-card);
+    border-color: #2a4d6e;
+    color: var(--dark-text);
+}
+
+.subtask-edit-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(0, 86, 166, 0.1);
 }
