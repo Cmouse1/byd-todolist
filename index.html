@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BYD Todo List</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo-header">
+                <div class="logo-container">
+                    <img src="byd-official-logo.svg" alt="BYD Logo" class="logo">
+                    <h1><span class="highlight">Todo</span> List</h1>
+                </div>
+                <p class="tagline">Electrify your productivity</p>
+            </div>
+            <div class="stats">
+                <div class="stat-box">
+                    <i class="fas fa-bolt"></i>
+                    <span id="total-tasks">0</span> Total
+                </div>
+                <div class="stat-box">
+                    <i class="fas fa-check-circle"></i>
+                    <span id="completed-tasks">0</span> Done
+                </div>
+                <div class="stat-box">
+                    <i class="fas fa-clock"></i>
+                    <span id="pending-tasks">0</span> Pending
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="input-section">
+                <div class="input-group">
+                    <input type="text" id="new-task-input" placeholder="Enter a new task...">
+                    <button id="add-task-btn" class="btn-primary">
+                        <i class="fas fa-plus"></i> Add Task
+                    </button>
+                </div>
+                <div class="input-options">
+                    <div class="priority-selector">
+                        <label for="priority-select">Priority:</label>
+                        <select id="priority-select">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filters">
+                <button class="filter-btn active" data-filter="all">All Tasks</button>
+                <button class="filter-btn" data-filter="pending">Pending</button>
+                <button class="filter-btn" data-filter="completed">Completed</button>
+                <button class="filter-btn" data-filter="high">High Priority</button>
+                <button class="filter-btn" data-filter="critical">Critical</button>
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="search-input" placeholder="Search tasks...">
+                </div>
+            </div>
+
+            <div class="tasks-container">
+                <ul id="tasks-list">
+                    <!-- Tasks will be inserted here dynamically -->
+                </ul>
+                <div id="empty-state" class="empty-state">
+                    <i class="fas fa-clipboard-list"></i>
+                    <h3>No tasks yet</h3>
+                    <p>Add a task above to get started!</p>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="clear-completed-btn" class="btn-secondary">
+                    <i class="fas fa-trash"></i> Clear Completed
+                </button>
+                <button id="export-btn" class="btn-secondary">
+                    <i class="fas fa-download"></i> Export Tasks
+                </button>
+                <button id="import-btn" class="btn-secondary">
+                    <i class="fas fa-upload"></i> Import Tasks
+                </button>
+                <button id="theme-toggle" class="btn-secondary">
+                    <i class="fas fa-moon"></i> Dark Mode
+                </button>
+            </div>
+        </main>
+
+        <footer>
+            <p>BYD Todo List &copy; 2026 | Local storage powered | <span id="storage-status">Storage active</span></p>
+            <p class="footer-note">Tasks are saved automatically in your browser. Close and reopen to continue.</p>
+        </footer>
+    </div>
+
+    <!-- Modal for task details -->
+    <div id="task-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2>Task Details</h2>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit-task-text">Task:</label>
+                    <textarea id="edit-task-text" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="edit-completed"> Completed
+                    </label>
+                </div>
+                <button id="save-task-btn" class="btn-primary">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
