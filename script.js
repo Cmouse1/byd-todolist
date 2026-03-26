@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let tasks = JSON.parse(localStorage.getItem('byd-todo-tasks')) || [];
 
     // Data migration: ensure tasks have subtasks array and remove category property
+    // Also ensure subtasks have note field
     let needsSave = false;
     tasks.forEach(task => {
         if (!task.subtasks) {
@@ -38,6 +39,19 @@ document.addEventListener('DOMContentLoaded', function() {
         // Remove category property if it exists
         if (task.category !== undefined) {
             delete task.category;
+            needsSave = true;
+        }
+        // Ensure each subtask has note field
+        task.subtasks.forEach(subtask => {
+            if (subtask.note === undefined) {
+                subtask.note = '';
+                needsSave = true;
+            }
+        });
+
+        // Ensure each task has pinned field
+        if (task.pinned === undefined) {
+            task.pinned = false;
             needsSave = true;
         }
     });
@@ -51,6 +65,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentSearch = '';
     let editingTaskId = null;
     let isDarkMode = localStorage.getItem('byd-todo-darkmode') === 'true';
+    let animatingTaskId = null; // 用于跟踪正在动画的任务
 
     // Initialize
     initTheme();
@@ -120,6 +135,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
 
         saveTaskBtn.addEventListener('click', saveTaskChanges);
+
 
         // Initialize filter button active state
         filterBtns.forEach(btn => btn.classList.remove('active'));
@@ -202,12 +218,20 @@ document.addEventListener('DOMContentLoaded', function() {
             );
         }
 
-        // Sort: critical/high first, then by creation date
+        // Sort: pinned first, then by priority, then by creation date
         filtered.sort((a, b) => {
+            // Pinned tasks first
+            if (a.pinned !== b.pinned) {
+                return a.pinned ? -1 : 1;
+            }
+
+            // Then by priority
             const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
             if (priorityOrder[a.priority] !== priorityOrder[b.priority]) {
                 return priorityOrder[a.priority] - priorityOrder[b.priority];
             }
+
+            // Finally by creation date (newest first)
             return new Date(b.createdAt) - new Date(a.createdAt);
         });
 
@@ -216,7 +240,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function createTaskElement(task) {
         const li = document.createElement('li');
-        li.className = `task-item horizontal-layout ${task.priority} ${task.completed ? 'completed' : ''}`;
+        li.className = `task-item horizontal-layout ${task.priority} ${task.completed ? 'completed' : ''} ${task.pinned ? 'pinned' : ''}`;
         li.dataset.id = task.id;
 
         const priorityLabels = {
@@ -254,6 +278,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <button class="subtask-edit-btn" title="Edit subtask">
                                         <i class="fas fa-edit"></i>
                                     </button>
+                                    <button class="subtask-note-btn" title="${subtask.note ? 'Edit note: ' + escapeHtml(subtask.note) : 'Add note'}" data-note="${escapeHtml(subtask.note)}">
+                                        <i class="fas fa-comment${subtask.note ? '-dots' : ''}"></i>
+                                    </button>
                                     <button class="subtask-delete-btn" title="Delete subtask">
                                         <i class="fas fa-times"></i>
                                     </button>
@@ -270,6 +297,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="task-header">
                     <div class="task-text">${escapeHtml(task.text)}</div>
                     <div class="task-actions">
+                        <button class="task-btn pin-btn" title="${task.pinned ? 'Unpin task' : 'Pin task'}">
+                            <i class="fas fa-thumbtack ${task.pinned ? 'pinned' : ''}"></i>
+                        </button>
                         <button class="task-btn edit-btn" title="Edit">
                             <i class="fas fa-edit"></i>
                         </button>
@@ -313,6 +343,7 @@ document.addEventListener('DOMContentLoaded', function() {
         `;
 
         // Add event listeners to buttons
+        li.querySelector('.pin-btn').addEventListener('click', () => toggleTaskPin(task.id));
         li.querySelector('.edit-btn').addEventListener('click', () => openEditModal(task));
         li.querySelector('.delete-btn').addEventListener('click', () => deleteTask(task.id));
         li.querySelector(`#task-${task.id}`).addEventListener('change', (e) => {
@@ -370,6 +401,17 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
+        li.querySelectorAll('.subtask-note-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const subtaskId = parseInt(this.closest('.subtask-item').dataset.subtaskId);
+                const currentNote = this.dataset.note || '';
+
+                // 直接显示可编辑的预览框
+                createNotePreview(this, currentNote);
+                e.stopPropagation(); // 阻止可能的其他点击行为
+            });
+        });
+
         // Add subtask button
         const addSubtaskBtn = li.querySelector('.add-subtask-btn');
         const subtaskInput = li.querySelector('.subtask-text-input');
@@ -397,6 +439,16 @@ document.addEventListener('DOMContentLoaded', function() {
         dueDateInput.addEventListener('change', function() {
             updateTaskDueDate(task.id, this.value || null);
         });
+
+        // 如果这是正在动画的任务，添加动画类
+        if (animatingTaskId === task.id) {
+            li.classList.add('pin-animating');
+            // 动画结束后移除动画类并清除动画ID
+            setTimeout(() => {
+                li.classList.remove('pin-animating');
+                animatingTaskId = null;
+            }, 600); // 匹配动画时长
+        }
 
         return li;
     }
@@ -453,6 +505,146 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function toggleTaskPin(id) {
+        const taskIndex = tasks.findIndex(t => t.id === id);
+        if (taskIndex !== -1) {
+            tasks[taskIndex].pinned = !tasks[taskIndex].pinned;
+            tasks[taskIndex].updatedAt = new Date().toISOString();
+            saveTasks();
+            // 清除之前的动画ID并设置新的动画ID
+            animatingTaskId = null;
+            animatingTaskId = id; // 设置动画任务ID
+            renderTasks();
+            showNotification(tasks[taskIndex].pinned ? 'Task pinned to top' : 'Task unpinned', 'success');
+        }
+    }
+
+    function createNotePreview(buttonElement, noteText) {
+        // 移除现有的预览（如果有）
+        const existingPreview = document.querySelector('.note-preview-floating');
+        if (existingPreview) {
+            existingPreview.remove();
+        }
+
+        // 获取subtask信息
+        const subtaskItem = buttonElement.closest('.subtask-item');
+        const subtaskId = parseInt(subtaskItem.dataset.subtaskId);
+        const taskItem = buttonElement.closest('.task-item');
+        const taskId = parseInt(taskItem.dataset.id);
+
+        // 创建浮动预览元素（可编辑）
+        const preview = document.createElement('div');
+        preview.className = 'note-preview-floating editable';
+        preview.innerHTML = `
+            <div class="note-preview-header">
+                <h4><i class="fas fa-comment-dots"></i> Note</h4>
+            </div>
+            <div class="note-preview-content">
+                <textarea class="note-edit-textarea" placeholder="Enter note here... (Auto-saves on blur)">${noteText ? escapeHtml(noteText) : ''}</textarea>
+            </div>
+        `;
+
+        // 添加到body
+        document.body.appendChild(preview);
+
+        // 定位在按钮附近
+        const rect = buttonElement.getBoundingClientRect();
+        const viewportHeight = window.innerHeight;
+        const viewportWidth = window.innerWidth;
+
+        // 计算位置：尽量显示在按钮右下方，但如果空间不够则调整
+        let top = rect.bottom + 10;
+        let left = rect.left;
+
+        // 检查底部空间是否足够（预览框高度约450px）
+        const previewHeight = 450; // 包含textarea的高度
+        if (top + previewHeight > viewportHeight) {
+            // 空间不足，显示在按钮上方
+            top = rect.top - previewHeight - 10;
+        }
+
+        // 检查右侧空间是否足够（预览宽度约500px）
+        if (left + 500 > viewportWidth) {
+            left = viewportWidth - 520;
+        }
+
+        // 确保不超出左侧边界
+        if (left < 10) left = 10;
+
+        preview.style.top = `${top}px`;
+        preview.style.left = `${left}px`;
+
+        // 获取DOM元素
+        const textarea = preview.querySelector('.note-edit-textarea');
+
+        // 聚焦到textarea
+        textarea.focus();
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+
+        // 记录原始内容，用于比较
+        const originalNote = noteText || '';
+
+        // 保存函数（只在内容变化时保存）
+        const saveNote = () => {
+            const newNote = textarea.value.trim();
+            // 只有当内容变化时才保存
+            if (newNote !== originalNote) {
+                editSubtaskNote(taskId, subtaskId, newNote);
+                // 更新按钮的dataset.note
+                buttonElement.dataset.note = newNote;
+                // 更新按钮图标
+                const icon = buttonElement.querySelector('i');
+                if (icon) {
+                    icon.className = newNote ? 'fas fa-comment-dots' : 'fas fa-comment';
+                }
+            }
+        };
+
+        // 自动保存：当textarea失去焦点时
+        textarea.addEventListener('blur', saveNote);
+
+        // Ctrl+Enter保存（但不关闭预览框）
+        textarea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                saveNote();
+                // 保存后保持焦点
+                textarea.focus();
+            }
+        });
+
+        // 当textarea获得焦点时，清除自动关闭定时器
+        textarea.addEventListener('focus', () => {
+            clearTimeout(preview.autoCloseTimer);
+        });
+
+        // 添加鼠标事件，当鼠标进入预览时不清除
+        preview.addEventListener('mouseenter', () => {
+            clearTimeout(preview.autoCloseTimer);
+        });
+
+        preview.addEventListener('mouseleave', (e) => {
+            // 只有当鼠标离开预览框且没有进入按钮时才关闭
+            if (!buttonElement.contains(e.relatedTarget)) {
+                preview.autoCloseTimer = setTimeout(() => {
+                    if (preview.parentNode) {
+                        preview.remove();
+                    }
+                }, 300);
+            }
+        });
+
+        // 自动关闭定时器（如果鼠标离开按钮且没有进入预览框）
+        preview.autoCloseTimer = setTimeout(() => {
+            if (preview.parentNode) {
+                preview.remove();
+            }
+        }, 2000); // 2秒后自动关闭
+
+        // 存储引用以便清除
+        buttonElement._currentPreview = preview;
+    }
+
     function updateTaskPriority(id, priority) {
         const taskIndex = tasks.findIndex(t => t.id === id);
         if (taskIndex !== -1) {
@@ -487,7 +679,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const subtask = {
             id: Date.now() + Math.floor(Math.random() * 1000), // Simple unique ID
             text: text,
-            completed: false
+            completed: false,
+            note: ''
         };
 
         tasks[taskIndex].subtasks.push(subtask);
@@ -509,16 +702,6 @@ document.addEventListener('DOMContentLoaded', function() {
         saveTasks();
         renderTasks();
 
-        // Check if all subtasks are completed to auto-complete parent task
-        const allSubtasksCompleted = tasks[taskIndex].subtasks.length > 0 &&
-            tasks[taskIndex].subtasks.every(st => st.completed);
-
-        if (allSubtasksCompleted && !tasks[taskIndex].completed) {
-            tasks[taskIndex].completed = true;
-            saveTasks();
-            updateStats();
-            showNotification('All subtasks completed! Main task marked as done.', 'info');
-        }
     }
 
     function deleteSubtask(taskId, subtaskId) {
@@ -547,6 +730,20 @@ document.addEventListener('DOMContentLoaded', function() {
         saveTasks();
         renderTasks();
         showNotification('Subtask updated', 'success');
+    }
+
+    function editSubtaskNote(taskId, subtaskId, newNote) {
+        const taskIndex = tasks.findIndex(t => t.id === taskId);
+        if (taskIndex === -1) return;
+
+        const subtaskIndex = tasks[taskIndex].subtasks.findIndex(st => st.id === subtaskId);
+        if (subtaskIndex === -1) return;
+
+        tasks[taskIndex].subtasks[subtaskIndex].note = newNote;
+        tasks[taskIndex].updatedAt = new Date().toISOString();
+        saveTasks();
+        renderTasks();
+        showNotification('Subtask note updated', 'success');
     }
 
     function clearCompleted() {
@@ -736,17 +933,17 @@ document.addEventListener('DOMContentLoaded', function() {
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
         if (diffDays === 0) {
-            return '<span class="due-status today">Due today</span>';
+            return '<span class="due-status today" title="Due today">Due today</span>';
         } else if (diffDays === 1) {
-            return '<span class="due-status tomorrow">Due tomorrow</span>';
+            return '<span class="due-status tomorrow" title="Due tomorrow">Due tomorrow</span>';
         } else if (diffDays > 1 && diffDays <= 7) {
-            return `<span class="due-status upcoming">Due in ${diffDays} days</span>`;
+            return `<span class="due-status upcoming" title="Due in ${diffDays} days">Due in ${diffDays} days</span>`;
         } else if (diffDays > 7) {
-            return `<span class="due-status future">Due in ${diffDays} days</span>`;
+            return `<span class="due-status future" title="Due in ${diffDays} days">Due in ${diffDays} days</span>`;
         } else if (diffDays === -1) {
-            return '<span class="due-status overdue">1 day overdue</span>';
+            return '<span class="due-status overdue" title="1 day overdue">1 day overdue</span>';
         } else if (diffDays < 0) {
-            return `<span class="due-status overdue">${Math.abs(diffDays)} days overdue</span>`;
+            return `<span class="due-status overdue" title="${Math.abs(diffDays)} days overdue">${Math.abs(diffDays)} days overdue</span>`;
         }
     }
 
